@@ -529,6 +529,9 @@ def honeypot_reasons(c: dict, ref_date: date) -> list[str]:
         if ey and ey > ref_date.year + 1:
             reasons.append("education_graduates_in_future")
 
+    if any((x.get("year") or 0) > ref_date.year for x in (c.get("certifications") or [])):
+        reasons.append("certification_dated_in_future")
+
     return sorted(set(reasons))
 
 

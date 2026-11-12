@@ -4,8 +4,10 @@ sensitivity.py — how much does the top 100 move when the hand-set knobs move?
 
 There are no relevance labels, so this does not measure accuracy. It measures
 stability: each blend weight is changed by +/-20% (the weights are then rescaled
-to sum to 1), and each gate is switched off, one at a time. For every variant it
-reports how many of the baseline top 100 and top 10 are still there.
+to sum to 1), each saturation constant is changed by +/-20%, and each gate is
+switched off, one at a time. For every variant it reports how many of the
+baseline top 10, top 100 and top 1,000 are still there. The top 1,000 is there
+to show where the gates act, since the submitted list stops at 100.
 
 The per-candidate signals are computed once with rank.py's own functions and
 re-blended per variant, so the whole sweep costs about one ranking run. The
@@ -30,16 +32,17 @@ GATES = {
 
 
 def extract(records: list[dict], ref_date) -> list[tuple]:
-    """(candidate_id, signals, gate flags, is_honeypot) per candidate."""
+    """(candidate_id, signals, gate flags, is_honeypot) per candidate. career and ai
+    are kept raw so the saturation constants can be varied."""
     rows = []
     for c in records:
         profile = c.get("profile") or {}
         career_raw = R.score_career_history(c.get("career_history") or [], ref_date)
         ai_hits, trusted_ai, ai_depth = R.ai_features(c)
         signals = {
-            "career": R.normalize_career(career_raw),
+            "career": career_raw,
             "role": R.role_tier_score(c),
-            "ai": R.normalize_ai(ai_depth),
+            "ai": ai_depth,
             "exp": R.exp_band(profile.get("years_of_experience")),
             "behavioral": R.behavioral_score(c, ref_date),
         }
@@ -53,14 +56,17 @@ def extract(records: list[dict], ref_date) -> list[tuple]:
     return rows
 
 
-def top_ids(rows: list[tuple], weights: dict, gates: dict, honeypot_gate: bool = True) -> list[str]:
-    """Same ordering and gating as rank.rank(), with the given weights and gates."""
+def ranked_ids(rows: list[tuple], weights: dict, gates: dict, honeypot_gate: bool = True,
+               career_k: float = R.CAREER_K, ai_k: float = R.AI_DEPTH_K) -> tuple[list[str], list[str]]:
+    """(top 100, top 1,000) candidate ids. The top 100 uses the same ordering and
+    gating as rank.rank(); the top 1,000 is the same sorted order with honeypots
+    removed throughout."""
     scored = []
     for cid, signals, flags, is_honeypot in rows:
         positive = (
-            weights["career"] * signals["career"]
+            weights["career"] * R.normalize_career(signals["career"], career_k)
             + weights["role"] * signals["role"]
-            + weights["ai"] * signals["ai"]
+            + weights["ai"] * R.normalize_ai(signals["ai"], ai_k)
             + weights["exp"] * signals["exp"]
             + weights["behavioral"] * signals["behavioral"]
         )
@@ -73,7 +79,8 @@ def top_ids(rows: list[tuple], weights: dict, gates: dict, honeypot_gate: bool =
     pool = scored[: R.TOP_N + R.GATE_BUFFER]
     if honeypot_gate:
         pool = [t for t in pool if not t[2]]
-    return [cid for _, cid, _ in pool[: R.TOP_N]]
+        scored = [t for t in scored if not t[2]]
+    return [cid for _, cid, _ in pool[: R.TOP_N]], [cid for _, cid, _ in scored[:1000]]
 
 
 def scaled_weights(name: str, factor: float) -> dict:
@@ -92,27 +99,33 @@ def main() -> None:
     ref_date = R.compute_ref_date(records)
     rows = extract(records, ref_date)
 
-    base = top_ids(rows, R.WEIGHTS, GATES)
+    base, base1000 = ranked_ids(rows, R.WEIGHTS, GATES)
     assert base == [r["candidate_id"] for r in R.rank(records, ref_date)], \
         "re-blended baseline differs from rank.rank()"
 
+    steps = ((0.8, "-20%"), (1.2, "+20%"))
     variants = []
     for name in R.WEIGHTS:
-        for factor, label in ((0.8, "-20%"), (1.2, "+20%")):
-            variants.append((f"{name} weight {label}", top_ids(rows, scaled_weights(name, factor), GATES)))
+        for factor, label in steps:
+            variants.append((f"{name} weight {label}", ranked_ids(rows, scaled_weights(name, factor), GATES)))
+    for factor, label in steps:
+        variants.append((f"career saturation K {label}",
+                         ranked_ids(rows, R.WEIGHTS, GATES, career_k=R.CAREER_K * factor)))
+    for factor, label in steps:
+        variants.append((f"ai saturation K {label}",
+                         ranked_ids(rows, R.WEIGHTS, GATES, ai_k=R.AI_DEPTH_K * factor)))
     for name in GATES:
-        variants.append((f"{name} gate off", top_ids(rows, R.WEIGHTS, {**GATES, name: 1.0})))
-    variants.append(("all four gates off", top_ids(rows, R.WEIGHTS, {g: 1.0 for g in GATES})))
-    variants.append(("honeypot gate off", top_ids(rows, R.WEIGHTS, GATES, honeypot_gate=False)))
+        variants.append((f"{name} gate off", ranked_ids(rows, R.WEIGHTS, {**GATES, name: 1.0})))
+    variants.append(("all four gates off", ranked_ids(rows, R.WEIGHTS, {g: 1.0 for g in GATES})))
+    variants.append(("honeypot gate off", ranked_ids(rows, R.WEIGHTS, GATES, honeypot_gate=False)))
 
-    base100, base10 = set(base), set(base[:10])
+    base10, base100, base1000 = set(base[:10]), set(base), set(base1000)
     print(f"Pool: {len(records):,} candidates. REF_DATE = {ref_date}\n")
-    print("| Variant | Top 100 kept | Top 10 kept | Rank 1 unchanged |")
-    print("|---|---|---|---|")
-    for label, ids in variants:
-        kept100 = len(base100 & set(ids))
-        kept10 = len(base10 & set(ids[:10]))
-        print(f"| {label} | {kept100}/100 | {kept10}/10 | {'yes' if ids[0] == base[0] else 'no'} |")
+    print("| Variant | Top 10 kept | Top 100 kept | Top 1,000 kept | Rank 1 unchanged |")
+    print("|---|---|---|---|---|")
+    for label, (ids, ids1000) in variants:
+        print(f"| {label} | {len(base10 & set(ids[:10]))}/10 | {len(base100 & set(ids))}/100 | "
+              f"{len(base1000 & set(ids1000))}/1000 | {'yes' if ids[0] == base[0] else 'no'} |")
 
 
 if __name__ == "__main__":

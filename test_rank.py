@@ -84,6 +84,11 @@ class HoneypotTests(unittest.TestCase):
         c["skills"] = [skill(n, months=0, proficiency="expert") for n in ("NLP", "RAG", "PyTorch")]
         self.assertIn("expert_skills_zero_duration", R.honeypot_reasons(c, REF))
 
+    def test_future_dated_certification_flagged(self):
+        c = builder()
+        c["certifications"] = [{"name": "Cloud Practitioner", "issuer": "AWS", "year": 2030}]
+        self.assertIn("certification_dated_in_future", R.honeypot_reasons(c, REF))
+
     def test_experience_exceeding_history_flagged(self):
         c = builder()
         c["profile"]["years_of_experience"] = 15.0

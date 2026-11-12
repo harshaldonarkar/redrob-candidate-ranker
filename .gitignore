@@ -17,6 +17,9 @@ candidates.jsonl.gz
 # Generated submission
 submission.csv
 *.submission.csv
+# Portal upload copy of submission.csv (named by participant id) and its spreadsheet view
+harshaldonarkar.csv
+harshaldonarkar.xlsx
 
 # Organizer-provided bundle files — kept locally as reference, not part of this
 # repo (challenge docs, dataset sample, metadata template). Our deliverable is the
