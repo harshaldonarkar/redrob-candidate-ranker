@@ -77,14 +77,14 @@ def profile_text(c: dict) -> str:
     return "\n".join(lines)
 
 
-def sample(path: str) -> None:
+def sample(path: str, seed: int = SEED) -> None:
     records = R.load_candidates(path)
     ref_date = R.compute_ref_date(records)
     scored = sorted(
         ((round(R.score_candidate(c, ref_date), R.SCORE_DECIMALS), c["candidate_id"], c) for c in records),
         key=lambda t: (-t[0], t[1]),
     )
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
     picked = []
     for name, lo, hi, n in STRATA:
         ranks = range(lo, (hi or len(scored)) + 1)
@@ -177,12 +177,13 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("sample")
     s.add_argument("--in", "--candidates", dest="inp", default="candidates.jsonl")
+    s.add_argument("--seed", type=int, default=SEED, help="draw a different sample")
     sc = sub.add_parser("score")
     sc.add_argument("--sheet", default=SHEET)
     sc.add_argument("--key", default=KEY)
     args = ap.parse_args()
     if args.cmd == "sample":
-        sample(args.inp)
+        sample(args.inp, args.seed)
     else:
         score(args.sheet, args.key)
 
