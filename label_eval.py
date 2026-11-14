@@ -111,7 +111,13 @@ def read_csv(path: str) -> list[dict]:
         if f.read(2) == b"PK":
             raise SystemExit(f"{path} is a spreadsheet document, not a CSV. Export it as CSV first.")
     with open(path, encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
+        rows = list(csv.reader(f))
+    # Numbers exports put the table name on a line of its own above the header.
+    while rows and "candidate_id" not in rows[0]:
+        rows.pop(0)
+    if not rows:
+        raise SystemExit(f"{path} has no candidate_id header row.")
+    return [dict(zip(rows[0], r)) for r in rows[1:]]
 
 
 def avg_ranks(values: list[float]) -> list[float]:
