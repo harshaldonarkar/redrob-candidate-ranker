@@ -198,6 +198,7 @@ Rank 1 is the same candidate in every variant. Two readings:
 |---|---|
 | `rank.py` | the ranker (stdlib only) |
 | `sensitivity.py` | weight / saturation-constant ±20% and gate-off sweep (stdlib only) |
+| `label_eval.py` | builds a blind 60-candidate labelling sheet and scores the ranker against the labels (stdlib only) |
 | `test_rank.py` | unit tests on synthetic candidates (stdlib `unittest`) |
 | `validate_submission.py` | format validator (organizer-provided) |
 | `candidate.ipynb` | EDA notebook (distributions, sentinel handling, honeypot design) |

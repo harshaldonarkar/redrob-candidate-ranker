@@ -27,3 +27,10 @@ harshaldonarkar.xlsx
 *.docx
 sample_candidates.json
 submission_metadata_template.yaml
+
+# Hand-labelling sheets (contain candidate profile text from the challenge data)
+label_sheet.csv
+label_key.csv
+blind_sheet.csv
+blind_sheet_labeled.csv
+answer_key.csv
