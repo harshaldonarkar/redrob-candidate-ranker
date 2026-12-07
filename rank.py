@@ -246,8 +246,11 @@ def normalize_ai(depth: float, k: float = AI_DEPTH_K) -> float:
 
 
 def behavioral_score(c: dict, ref_date: date) -> float:
-    """Weak availability tiebreaker in [0,1]: recency + recruiter response + open-to-work.
-    -1 / missing sentinels map to NEUTRAL (pool median), never to 0."""
+    """Weak availability tiebreaker in [0,1]:
+    0.5 x recency + 0.3 x recruiter response rate + 0.2 x open-to-work.
+    Recency falls linearly from 1 to 0 over 365 days since last_active_date; a
+    missing or unparseable date counts as 365 days, so recency is 0. A missing or
+    -1 response rate maps to 0.44, a neutral value, not 0."""
     s = c.get("redrob_signals") or {}
     la = s.get("last_active_date")
     try:
@@ -432,11 +435,13 @@ def score_candidate(c: dict, ref_date: date) -> float:
       0.16  ai          ai_features -> normalize_ai, x/(x+7). Proficiency x years
                         over AI skills that are both endorsed (>=1) and used
                         (>=6 months); unsupported skill tags add nothing.
-      0.14  exp         exp_band: 1.0 flat across 5-9 years, linear falloff
-                        outside. Not a hard cut.
-      0.08  behavioral  behavioral_score: recency of last activity, recruiter
-                        response rate, open-to-work. Missing or -1 values are
-                        treated as neutral, never as 0.
+      0.14  exp         exp_band: 1.0 flat across 5-9 years, then linear falloff
+                        of 0.18 per year below 5 and 0.12 per year above 9.
+                        Not a hard cut; a missing value scores 0.5.
+      0.08  behavioral  behavioral_score: 0.5 x recency of last activity (0 after
+                        365 days or if missing) + 0.3 x recruiter response rate
+                        (missing or -1 -> 0.44, a neutral value) + 0.2 x
+                        open-to-work.
 
     hard_negative_multiplier is the product of whichever gates fire:
 

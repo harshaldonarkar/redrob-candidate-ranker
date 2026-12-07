@@ -70,7 +70,7 @@ score = ( 0.40·career + 0.22·role + 0.16·ai + 0.14·exp + 0.08·behavioral )
 | **role-relevance tier** | 0.22 | `current_title` → core / adjacent / off-target (CV/speech/robotics titles → off-target). |
 | **AI skill depth** | 0.16 | proficiency × years-used over **endorsed-and-used** skills only (not keyword count). Saturating `x/(x+7)` — the gameable axis, so down-weighted + corroborated. |
 | **experience band** | 0.14 | soft preference flat across 5–9 yrs, gentle falloff outside (not a hard cut). |
-| **behavioral** | 0.08 | recency + recruiter response + open-to-work. `-1`/missing sentinels → neutral, never 0. |
+| **behavioral** | 0.08 | recency + recruiter response + open-to-work. A missing or `-1` response rate → neutral 0.44, not 0; a missing last-active date gives recency 0. |
 
 **Hard-negative gates** (multiplicative, applied *outside* the additive blend so strong
 positives can't average them away; they stack):
