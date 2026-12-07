@@ -119,9 +119,11 @@ was not.
 - **Hard-negative gates:** they fire on 22 (keyword-stuffer), 9,745 (services-only),
   54 (CV/speech-primary) and 262 (recent-LLM-only) candidates. No gated candidate is
   in the top 100: the best gated score is 0.117 against a rank-100 score of 0.731.
-- **Inspection:** the top of the ranking and the candidates caught by each gate were
-  read by hand in `candidate.ipynb` while the signals and thresholds were being set.
-
+- **Inspection:** `candidate.ipynb` lists the keyword-stuffer candidates and the
+  honeypot-flagged profiles, including 15 impossible profiles that otherwise look like
+  strong AI fits, and has a helper for reading any full record. The notebook does not
+  record a review of the final top ranks or of the services-only, CV/speech-primary
+  and recent-LLM-only gate hits.
 - **Unit tests:** `python -m unittest test_rank -v` runs 10 standard-library tests on
   synthetic candidates (keyword-stuffer gets the ×0.05 gate, services-only gets ×0.10,
   honeypot checks fire, `-1` sentinels stay neutral, two runs are byte-identical).
